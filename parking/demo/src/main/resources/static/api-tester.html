@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Parking-Vaika — Testeur d'API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet"/>
+<link href="/css/style.css" rel="stylesheet"/>
+<style>
+  body { padding-bottom: 3rem; }
+  .tester-header { background-color: var(--asphalt-dark); border-bottom: 3px solid var(--marking); color: #fff; padding: 1.1rem 1.5rem; }
+  .tester-header h1 { color: #fff; font-size: 1.25rem; margin: 0; }
+  .tester-header p { color: rgba(255,255,255,.75); font-size: .85rem; margin: .2rem 0 0; }
+  .shell { max-width: 1180px; margin: 0 auto; padding: 1.25rem 1.5rem; }
+
+  .auth-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .9rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.15rem; margin-bottom: 1.25rem; box-shadow: var(--shadow-1); }
+  .auth-bar .field { display: flex; flex-direction: column; gap: .25rem; }
+  .auth-bar label { font-size: .78rem; color: var(--ink-2); font-weight: 500; }
+  .auth-bar input, .auth-bar select { border: 1px solid var(--line-strong); border-radius: var(--radius); padding: .45rem .6rem; font-size: .88rem; font-family: inherit; }
+  .auth-bar .hint { font-size: .8rem; color: var(--ink-2); margin-left: auto; }
+
+  .tabs { display: flex; gap: .3rem; flex-wrap: wrap; margin-bottom: 1.1rem; border-bottom: 1px solid var(--line); }
+  .tab-btn { border: none; background: transparent; padding: .6rem 1rem; font-family: "Archivo", sans-serif; font-weight: 600; font-size: .88rem; color: var(--ink-2); cursor: pointer; border-bottom: 2px solid transparent; border-radius: var(--radius) var(--radius) 0 0; }
+  .tab-btn:hover { color: var(--asphalt); background: var(--asphalt-tint); }
+  .tab-btn.active { color: var(--asphalt); border-bottom-color: var(--asphalt); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .op-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-1); margin-bottom: 1.1rem; }
+  .op-card .op-head { padding: .8rem 1.1rem; border-bottom: 1px solid var(--line); font-family: "Archivo", sans-serif; font-weight: 600; font-size: .95rem; display: flex; align-items: center; gap: .6rem; }
+  .method-tag { font-family: "JetBrains Mono", monospace; font-size: .72rem; font-weight: 700; padding: .15rem .45rem; border-radius: 5px; color: #fff; }
+  .m-get { background: var(--asphalt); }
+  .m-post { background: var(--free); }
+  .m-put { background: var(--marking); color: #3a2c07; }
+  .m-delete { background: var(--occupied); }
+  .op-card .op-body { padding: 1rem 1.1rem; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }
+  .field-sm { display: flex; flex-direction: column; gap: .25rem; }
+  .field-sm label { font-size: .78rem; color: var(--ink-2); font-weight: 500; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+  .result-table { margin-top: 1rem; }
+
+  #response-panel { position: sticky; bottom: 0; z-index: 20; background: var(--ink); color: #E9E7F0; border-radius: var(--radius) var(--radius) 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.25); margin-top: 1.5rem; }
+  #response-panel .rp-head { display: flex; align-items: center; gap: .7rem; padding: .7rem 1.1rem; border-bottom: 1px solid rgba(255,255,255,.12); flex-wrap: wrap; }
+  #response-panel .rp-url { font-family: "JetBrains Mono", monospace; font-size: .82rem; color: #C9C6DA; }
+  .status-chip { font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: .78rem; padding: .15rem .55rem; border-radius: 999px; }
+  .status-ok { background: var(--free); color: #fff; }
+  .status-err { background: var(--occupied); color: #fff; }
+  .status-pending { background: var(--line-strong); color: var(--ink); }
+  #response-body { margin: 0; padding: 1rem 1.1rem; max-height: 260px; overflow: auto; font-family: "JetBrains Mono", monospace; font-size: .82rem; white-space: pre-wrap; word-break: break-word; }
+  .rp-time { font-size: .78rem; color: #ABA8C0; margin-left: auto; }
+</style>
+</head>
+<body>
+
+<div class="tester-header">
+  <h1>Parking-Vaika — Testeur d'API REST</h1>
+  <p>Interface de test de l'API, dans l'esprit de Postman — envoie des requetes directement depuis le navigateur.</p>
+</div>
+
+<div class="shell">
+
+  <div class="auth-bar">
+    <div class="field"><label>Utilisateur</label><input id="auth-user" value="admin"/></div>
+    <div class="field"><label>Mot de passe</label><input id="auth-pass" type="password" value="admin123"/></div>
+    <div class="field">
+      <label>Role</label>
+      <select id="auth-role-hint" onchange="applyRoleHint()">
+        <option value="admin:admin123">ADMIN</option>
+        <option value="manager:manager123">MANAGER</option>
+        <option value="operator:operator123">OPERATOR</option>
+        <option value="user:user123">USER</option>
+      </select>
+    </div>
+    <div class="hint">Authentification HTTP Basic envoyee sur chaque requete /api/**.</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('users', event)">Utilisateurs</button>
+    <button class="tab-btn" onclick="showTab('vehicles', event)">Vehicules</button>
+    <button class="tab-btn" onclick="showTab('spaces', event)">Places</button>
+    <button class="tab-btn" onclick="showTab('reservations', event)">Reservations</button>
+    <button class="tab-btn" onclick="showTab('subscriptions', event)">Abonnements</button>
+    <button class="tab-btn" onclick="showTab('sessions', event)">Entrees / Sorties</button>
+    <button class="tab-btn" onclick="showTab('stats', event)">Stats / Tarifs</button>
+  </div>
+
+  <!-- ================= UTILISATEURS ================= -->
+  <div class="panel active" id="panel-users">
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-post">POST/PUT</span> Creer ou modifier un utilisateur</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID</label><input id="u-id" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>Nom</label><input id="u-nom" placeholder="Rakoto Jean"/></div>
+          <div class="field-sm"><label>Email</label><input id="u-email" placeholder="rakoto@exemple.mg"/></div>
+          <div class="field-sm"><label>Telephone</label><input id="u-tel" placeholder="0341234567"/></div>
+          <div class="field-sm">
+            <label>Categorie</label>
+            <select id="u-categorie"><option>STANDARD</option><option>VIP</option><option>PMR</option></select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-success" onclick="createUser()">Creer (POST)</button>
+          <button class="btn btn-sm btn-primary" onclick="updateUser()">Mettre a jour (PUT)</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="getUser()">Chercher par ID (GET)</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteUser()">Supprimer (DELETE)</button>
+        </div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET</span> Liste des utilisateurs</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>Nom contient</label><input id="u-search-nom"/></div>
+          <div class="field-sm"><label>Page</label><input id="u-page" type="number" value="0" min="0"/></div>
+          <div class="field-sm"><label>Taille</label><input id="u-size" type="number" value="10" min="1"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-outline-primary" onclick="searchUsers()">Rechercher (GET)</button></div>
+        <div class="table-responsive result-table">
+          <table class="table table-sm table-hover">
+            <thead><tr><th>ID</th><th>Nom</th><th>Email</th><th>Categorie</th><th>Vehicules</th><th></th></tr></thead>
+            <tbody id="u-results"><tr><td colspan="6" class="text-muted text-center">Aucune recherche effectuee.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= VEHICULES ================= -->
+  <div class="panel" id="panel-vehicles">
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-post">POST/PUT</span> Creer ou modifier un vehicule</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID</label><input id="v-id" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>Immatriculation</label><input id="v-immat" placeholder="3001-TBA"/></div>
+          <div class="field-sm"><label>Marque</label><input id="v-marque" placeholder="Toyota"/></div>
+          <div class="field-sm"><label>Modele</label><input id="v-modele" placeholder="Corolla"/></div>
+          <div class="field-sm">
+            <label>Type</label>
+            <select id="v-type"><option>VOITURE</option><option>MOTO</option><option>UTILITAIRE</option></select>
+          </div>
+          <div class="field-sm"><label>ID proprietaire</label><input id="v-userId" placeholder="ex: 1"/></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-success" onclick="createVehicle()">Creer (POST)</button>
+          <button class="btn btn-sm btn-primary" onclick="updateVehicle()">Mettre a jour (PUT)</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="getVehicle()">Chercher par ID (GET)</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteVehicle()">Supprimer (DELETE)</button>
+        </div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET</span> Liste des vehicules</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>Immatriculation contient</label><input id="v-search-q"/></div>
+          <div class="field-sm"><label>Page</label><input id="v-page" type="number" value="0" min="0"/></div>
+          <div class="field-sm"><label>Taille</label><input id="v-size" type="number" value="10" min="1"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-outline-primary" onclick="searchVehicles()">Rechercher (GET)</button></div>
+        <div class="table-responsive result-table">
+          <table class="table table-sm table-hover">
+            <thead><tr><th>ID</th><th>Immatriculation</th><th>Marque/Modele</th><th>Type</th><th>Proprietaire</th><th></th></tr></thead>
+            <tbody id="v-results"><tr><td colspan="6" class="text-muted text-center">Aucune recherche effectuee.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PLACES ================= -->
+  <div class="panel" id="panel-spaces">
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-post">POST/PUT</span> Creer ou modifier une place</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID</label><input id="sp-id" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>Numero</label><input id="sp-numero" placeholder="A7"/></div>
+          <div class="field-sm"><label>Zone</label><input id="sp-zone" placeholder="A"/></div>
+          <div class="field-sm">
+            <label>Type</label>
+            <select id="sp-type"><option>STANDARD</option><option>VIP</option><option>PMR</option><option>ABONNE</option></select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-success" onclick="createSpace()">Creer (POST)</button>
+          <button class="btn btn-sm btn-primary" onclick="updateSpace()">Mettre a jour (PUT)</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="getSpace()">Chercher par ID (GET)</button>
+          <button class="btn btn-sm btn-warning" onclick="toggleHorsService(true)">Hors service (POST)</button>
+          <button class="btn btn-sm btn-warning" onclick="toggleHorsService(false)">Remettre en service (POST)</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSpace()">Supprimer (DELETE)</button>
+        </div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET</span> Liste / places disponibles / occupation</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>Statut</label><select id="sp-f-statut"><option value="">(tous)</option><option>LIBRE</option><option>RESERVEE</option><option>OCCUPEE</option><option>HORS_SERVICE</option></select></div>
+          <div class="field-sm"><label>Type</label><select id="sp-f-type"><option value="">(tous)</option><option>STANDARD</option><option>VIP</option><option>PMR</option><option>ABONNE</option></select></div>
+          <div class="field-sm"><label>Zone</label><input id="sp-f-zone"/></div>
+          <div class="field-sm"><label>Page</label><input id="sp-page" type="number" value="0" min="0"/></div>
+          <div class="field-sm"><label>Taille</label><input id="sp-size" type="number" value="20" min="1"/></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-outline-primary" onclick="searchSpaces()">Rechercher (GET)</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="availableSpaces()">Places disponibles (GET /available)</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="occupancy()">Occupation (GET /occupancy)</button>
+        </div>
+        <div class="table-responsive result-table">
+          <table class="table table-sm table-hover">
+            <thead><tr><th>ID</th><th>Numero</th><th>Zone</th><th>Type</th><th>Statut</th></tr></thead>
+            <tbody id="sp-results"><tr><td colspan="5" class="text-muted text-center">Aucune recherche effectuee.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= RESERVATIONS ================= -->
+  <div class="panel" id="panel-reservations">
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-post">POST</span> Nouvelle reservation (attribution automatique)</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID utilisateur</label><input id="r-userId" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>ID vehicule</label><input id="r-vehicleId" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>Arrivee prevue</label><input id="r-arrivee" type="datetime-local"/></div>
+          <div class="field-sm"><label>Depart prevu</label><input id="r-depart" type="datetime-local"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-success" onclick="createReservation()">Creer (POST)</button></div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET</span> Rechercher / Annuler</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID reservation</label><input id="r-id" placeholder="ex: 1"/></div>
+          <div class="field-sm">
+            <label>Statut (filtre liste)</label>
+            <select id="r-f-statut"><option value="">(tous)</option><option>CONFIRMEE</option><option>EN_COURS</option><option>TERMINEE</option><option>ANNULEE</option></select>
+          </div>
+          <div class="field-sm"><label>Page</label><input id="r-page" type="number" value="0" min="0"/></div>
+          <div class="field-sm"><label>Taille</label><input id="r-size" type="number" value="10" min="1"/></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-outline-primary" onclick="getReservation()">Voir par ID (GET)</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="searchReservations()">Rechercher (GET)</button>
+          <button class="btn btn-sm btn-danger" onclick="cancelReservation()">Annuler (POST)</button>
+        </div>
+        <div class="table-responsive result-table">
+          <table class="table table-sm table-hover">
+            <thead><tr><th>ID</th><th>Utilisateur</th><th>Vehicule</th><th>Place</th><th>Statut</th></tr></thead>
+            <tbody id="r-results"><tr><td colspan="5" class="text-muted text-center">Aucune recherche effectuee.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ABONNEMENTS ================= -->
+  <div class="panel" id="panel-subscriptions">
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-post">POST</span> Nouvel abonnement</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID utilisateur</label><input id="s-userId" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>ID vehicule</label><input id="s-vehicleId" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>Type</label><select id="s-type"><option>JOURNALIER</option><option>HEBDOMADAIRE</option><option>MENSUEL</option><option>ANNUEL</option></select></div>
+          <div class="field-sm"><label>Date de debut</label><input id="s-dateDebut" type="date"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-success" onclick="createSubscription()">Creer (POST)</button></div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET</span> Rechercher / Annuler</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID abonnement</label><input id="s-id" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>Statut (filtre)</label><select id="s-f-statut"><option value="">(tous)</option><option>A_VENIR</option><option>ACTIF</option><option>EXPIRE</option><option>ANNULE</option></select></div>
+          <div class="field-sm"><label>Page</label><input id="s-page" type="number" value="0" min="0"/></div>
+          <div class="field-sm"><label>Taille</label><input id="s-size" type="number" value="10" min="1"/></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-outline-primary" onclick="getSubscription()">Voir par ID (GET)</button>
+          <button class="btn btn-sm btn-outline-primary" onclick="searchSubscriptions()">Rechercher (GET)</button>
+          <button class="btn btn-sm btn-danger" onclick="cancelSubscription()">Annuler (POST)</button>
+        </div>
+        <div class="table-responsive result-table">
+          <table class="table table-sm table-hover">
+            <thead><tr><th>ID</th><th>Utilisateur</th><th>Vehicule</th><th>Type</th><th>Statut</th></tr></thead>
+            <tbody id="s-results"><tr><td colspan="5" class="text-muted text-center">Aucune recherche effectuee.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ENTREES / SORTIES ================= -->
+  <div class="panel" id="panel-sessions">
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-post">POST</span> Entree</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>ID vehicule</label><input id="en-vehicleId" placeholder="ex: 1"/></div>
+          <div class="field-sm"><label>ID reservation (optionnel)</label><input id="en-reservationId"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-success" onclick="enter()">POST /api/parking/entries</button></div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-post">POST</span> Sortie</div>
+      <div class="op-body">
+        <div class="grid"><div class="field-sm"><label>ID vehicule</label><input id="ex-vehicleId" placeholder="ex: 1"/></div></div>
+        <div class="btn-row"><button class="btn btn-sm btn-warning" onclick="exit_()">POST /api/parking/exits</button></div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET</span> Historique des sessions</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>Page</label><input id="se-page" type="number" value="0" min="0"/></div>
+          <div class="field-sm"><label>Taille</label><input id="se-size" type="number" value="10" min="1"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-outline-primary" onclick="searchSessions()">Rechercher (GET)</button></div>
+        <div class="table-responsive result-table">
+          <table class="table table-sm table-hover">
+            <thead><tr><th>ID</th><th>Vehicule</th><th>Place</th><th>Entree</th><th>Sortie</th><th>Montant</th></tr></thead>
+            <tbody id="se-results"><tr><td colspan="6" class="text-muted text-center">Aucune recherche effectuee.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= STATS / TARIFS ================= -->
+  <div class="panel" id="panel-stats">
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET</span> Recettes</div>
+      <div class="op-body">
+        <div class="grid">
+          <div class="field-sm"><label>Du (optionnel)</label><input id="rev-from" type="date"/></div>
+          <div class="field-sm"><label>Au (optionnel)</label><input id="rev-to" type="date"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-outline-primary" onclick="loadRevenue()">Charger (GET /api/parking/revenue)</button></div>
+        <div class="row g-3 mt-1" id="revenue-tiles"></div>
+      </div>
+    </div>
+    <div class="op-card">
+      <div class="op-head"><span class="method-tag m-get">GET/PUT</span> Grille tarifaire</div>
+      <div class="op-body">
+        <div class="btn-row" style="margin-top:0"><button class="btn btn-sm btn-outline-primary" onclick="loadTarifs()">Charger (GET /api/parking/config)</button></div>
+        <div class="grid mt-2">
+          <div class="field-sm"><label>Tarif horaire de base</label><input id="t-base"/></div>
+          <div class="field-sm"><label>Majoration VIP (%)</label><input id="t-vip"/></div>
+          <div class="field-sm"><label>Reduction abonne (%)</label><input id="t-abonne"/></div>
+          <div class="field-sm"><label>Forfait journalier</label><input id="t-forfait"/></div>
+          <div class="field-sm"><label>Majoration depassement (%)</label><input id="t-depassement"/></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-sm btn-primary" onclick="updateTarifs()">Mettre a jour (PUT — ADMIN)</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="response-panel">
+    <div class="rp-head">
+      <span class="status-chip status-pending" id="resp-status">EN ATTENTE</span>
+      <span class="rp-url" id="resp-url">Aucune requete envoyee</span>
+      <span class="rp-time" id="resp-time"></span>
+    </div>
+    <pre id="response-body">Les reponses de l'API s'affichent ici apres chaque action.</pre>
+  </div>
+
+</div>
+
+<script>
+function applyRoleHint() {
+  const [u, p] = document.getElementById('auth-role-hint').value.split(':');
+  document.getElementById('auth-user').value = u;
+  document.getElementById('auth-pass').value = p;
+}
+
+function showTab(name, evt) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  evt.currentTarget.classList.add('active');
+}
+
+function showResponse(method, url, status, data, timeMs) {
+  document.getElementById('resp-url').textContent = method + ' ' + url;
+  document.getElementById('resp-time').textContent = timeMs != null ? timeMs + ' ms' : '';
+  const chip = document.getElementById('resp-status');
+  chip.textContent = status === 0 ? 'ERREUR RESEAU' : status;
+  chip.className = 'status-chip ' + (status >= 200 && status < 400 ? 'status-ok' : 'status-err');
+  document.getElementById('response-body').textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+}
+
+async function callApi(method, path, body) {
+  const user = document.getElementById('auth-user').value;
+  const pass = document.getElementById('auth-pass').value;
+  const headers = { 'Content-Type': 'application/json' };
+  if (user) headers['Authorization'] = 'Basic ' + btoa(user + ':' + pass);
+  const opts = { method, headers };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+
+  const started = performance.now();
+  try {
+    const res = await fetch(path, opts);
+    const elapsed = Math.round(performance.now() - started);
+    const text = await res.text();
+    let data;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+    showResponse(method, path, res.status, data, elapsed);
+    return { ok: res.ok, status: res.status, data };
+  } catch (e) {
+    showResponse(method, path, 0, { error: e.message }, null);
+    return { ok: false, status: 0, data: null };
+  }
+}
+
+function val(id) { return document.getElementById(id).value.trim(); }
+function num(id) { const v = val(id); return v === '' ? null : Number(v); }
+
+/* ---------------- Utilisateurs ---------------- */
+function userBody() { return { nom: val('u-nom'), email: val('u-email'), telephone: val('u-tel'), categorie: val('u-categorie') }; }
+async function createUser() { await callApi('POST', '/api/users', userBody()); }
+async function updateUser() { const id = val('u-id'); if (!id) return alert('ID requis.'); await callApi('PUT', '/api/users/' + id, userBody()); }
+async function getUser() {
+  const id = val('u-id'); if (!id) return alert('ID requis.');
+  const r = await callApi('GET', '/api/users/' + id);
+  if (r.ok && r.data) {
+    document.getElementById('u-nom').value = r.data.nom || '';
+    document.getElementById('u-email').value = r.data.email || '';
+    document.getElementById('u-tel').value = r.data.telephone || '';
+    document.getElementById('u-categorie').value = r.data.categorie || 'STANDARD';
+  }
+}
+async function deleteUser() { const id = val('u-id'); if (!id) return alert('ID requis.'); await callApi('DELETE', '/api/users/' + id); }
+async function searchUsers() {
+  const params = new URLSearchParams();
+  if (val('u-search-nom')) params.set('nom', val('u-search-nom'));
+  params.set('page', val('u-page') || '0'); params.set('size', val('u-size') || '10');
+  const r = await callApi('GET', '/api/users?' + params.toString());
+  const items = r.ok && r.data ? r.data.content : [];
+  document.getElementById('u-results').innerHTML = items && items.length ? items.map(u => `
+    <tr><td>${u.id}</td><td>${u.nom ?? ''}</td><td>${u.email ?? ''}</td><td>${u.categorie ?? ''}</td><td>${u.nombreVehicules ?? 0}</td>
+    <td><button class="btn btn-sm btn-outline-primary" onclick="document.getElementById('u-id').value=${u.id};getUser()">Charger</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="text-muted text-center">Aucun resultat.</td></tr>';
+}
+
+/* ---------------- Vehicules ---------------- */
+function vehicleBody() { return { immatriculation: val('v-immat'), marque: val('v-marque'), modele: val('v-modele'), typeVehicule: val('v-type'), userId: num('v-userId') }; }
+async function createVehicle() { await callApi('POST', '/api/vehicles', vehicleBody()); }
+async function updateVehicle() { const id = val('v-id'); if (!id) return alert('ID requis.'); await callApi('PUT', '/api/vehicles/' + id, vehicleBody()); }
+async function getVehicle() {
+  const id = val('v-id'); if (!id) return alert('ID requis.');
+  const r = await callApi('GET', '/api/vehicles/' + id);
+  if (r.ok && r.data) {
+    document.getElementById('v-immat').value = r.data.immatriculation || '';
+    document.getElementById('v-marque').value = r.data.marque || '';
+    document.getElementById('v-modele').value = r.data.modele || '';
+    document.getElementById('v-type').value = r.data.typeVehicule || 'VOITURE';
+    document.getElementById('v-userId').value = r.data.userId ?? '';
+  }
+}
+async function deleteVehicle() { const id = val('v-id'); if (!id) return alert('ID requis.'); await callApi('DELETE', '/api/vehicles/' + id); }
+async function searchVehicles() {
+  const params = new URLSearchParams();
+  if (val('v-search-q')) params.set('immatriculation', val('v-search-q'));
+  params.set('page', val('v-page') || '0'); params.set('size', val('v-size') || '10');
+  const r = await callApi('GET', '/api/vehicles?' + params.toString());
+  const items = r.ok && r.data ? r.data.content : [];
+  document.getElementById('v-results').innerHTML = items && items.length ? items.map(v => `
+    <tr><td>${v.id}</td><td>${v.immatriculation ?? ''}</td><td>${(v.marque ?? '') + ' ' + (v.modele ?? '')}</td><td>${v.typeVehicule ?? ''}</td><td>${v.userNom ?? ''}</td>
+    <td><button class="btn btn-sm btn-outline-primary" onclick="document.getElementById('v-id').value=${v.id};getVehicle()">Charger</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="text-muted text-center">Aucun resultat.</td></tr>';
+}
+
+/* ---------------- Places ---------------- */
+function spaceBody() { return { numero: val('sp-numero'), zone: val('sp-zone'), type: val('sp-type') }; }
+async function createSpace() { await callApi('POST', '/api/parking/spaces', spaceBody()); }
+async function updateSpace() { const id = val('sp-id'); if (!id) return alert('ID requis.'); await callApi('PUT', '/api/parking/spaces/' + id, spaceBody()); }
+async function getSpace() {
+  const id = val('sp-id'); if (!id) return alert('ID requis.');
+  const r = await callApi('GET', '/api/parking/spaces/' + id);
+  if (r.ok && r.data) {
+    document.getElementById('sp-numero').value = r.data.numero || '';
+    document.getElementById('sp-zone').value = r.data.zone || '';
+    document.getElementById('sp-type').value = r.data.type || 'STANDARD';
+  }
+}
+async function deleteSpace() { const id = val('sp-id'); if (!id) return alert('ID requis.'); await callApi('DELETE', '/api/parking/spaces/' + id); }
+async function toggleHorsService(value) {
+  const id = val('sp-id'); if (!id) return alert('ID requis.');
+  await callApi('POST', '/api/parking/spaces/' + id + '/hors-service?value=' + value);
+}
+async function searchSpaces() {
+  const params = new URLSearchParams();
+  if (val('sp-f-statut')) params.set('statut', val('sp-f-statut'));
+  if (val('sp-f-type')) params.set('type', val('sp-f-type'));
+  if (val('sp-f-zone')) params.set('zone', val('sp-f-zone'));
+  params.set('page', val('sp-page') || '0'); params.set('size', val('sp-size') || '20');
+  const r = await callApi('GET', '/api/parking/spaces?' + params.toString());
+  const items = r.ok && r.data ? r.data.content : [];
+  renderSpaceRows(items);
+}
+async function availableSpaces() {
+  const type = val('sp-f-type');
+  const r = await callApi('GET', '/api/parking/spaces/available' + (type ? '?type=' + type : ''));
+  renderSpaceRows(r.ok && Array.isArray(r.data) ? r.data : []);
+}
+function renderSpaceRows(items) {
+  document.getElementById('sp-results').innerHTML = items && items.length ? items.map(s => `
+    <tr><td>${s.id}</td><td>${s.numero ?? ''}</td><td>${s.zone ?? ''}</td><td>${s.type ?? ''}</td><td>${s.statut ?? ''}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="text-muted text-center">Aucun resultat.</td></tr>';
+}
+async function occupancy() { await callApi('GET', '/api/parking/occupancy'); }
+
+/* ---------------- Reservations ---------------- */
+async function createReservation() {
+  const body = { userId: num('r-userId'), vehicleId: num('r-vehicleId'), dateHeureArriveePrevue: val('r-arrivee'), dateHeureDepartPrevue: val('r-depart') };
+  await callApi('POST', '/api/reservations', body);
+}
+async function getReservation() { const id = val('r-id'); if (!id) return alert('ID requis.'); await callApi('GET', '/api/reservations/' + id); }
+async function cancelReservation() { const id = val('r-id'); if (!id) return alert('ID requis.'); await callApi('POST', '/api/reservations/' + id + '/cancel'); }
+async function searchReservations() {
+  const params = new URLSearchParams();
+  if (val('r-f-statut')) params.set('statut', val('r-f-statut'));
+  params.set('page', val('r-page') || '0'); params.set('size', val('r-size') || '10');
+  const r = await callApi('GET', '/api/reservations?' + params.toString());
+  const items = r.ok && r.data ? r.data.content : [];
+  document.getElementById('r-results').innerHTML = items && items.length ? items.map((res, i) => `
+    <tr><td>${res.id ?? ''}</td><td>${res.userNom ?? ''}</td><td>${res.vehicleImmatriculation ?? ''}</td><td>${res.spaceNumero ?? ''}</td><td>${res.statut ?? ''}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="text-muted text-center">Aucun resultat.</td></tr>';
+}
+
+/* ---------------- Abonnements ---------------- */
+async function createSubscription() {
+  const body = { userId: num('s-userId'), vehicleId: num('s-vehicleId'), type: val('s-type'), dateDebut: val('s-dateDebut') };
+  await callApi('POST', '/api/subscriptions', body);
+}
+async function getSubscription() { const id = val('s-id'); if (!id) return alert('ID requis.'); await callApi('GET', '/api/subscriptions/' + id); }
+async function cancelSubscription() { const id = val('s-id'); if (!id) return alert('ID requis.'); await callApi('POST', '/api/subscriptions/' + id + '/cancel'); }
+async function searchSubscriptions() {
+  const params = new URLSearchParams();
+  if (val('s-f-statut')) params.set('statut', val('s-f-statut'));
+  params.set('page', val('s-page') || '0'); params.set('size', val('s-size') || '10');
+  const r = await callApi('GET', '/api/subscriptions?' + params.toString());
+  const items = r.ok && r.data ? r.data.content : [];
+  document.getElementById('s-results').innerHTML = items && items.length ? items.map(s => `
+    <tr><td>${s.id ?? ''}</td><td>${s.userNom ?? ''}</td><td>${s.vehicleImmatriculation ?? ''}</td><td>${s.type ?? ''}</td><td>${s.statut ?? ''}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="text-muted text-center">Aucun resultat.</td></tr>';
+}
+
+/* ---------------- Entrees / Sorties ---------------- */
+async function enter() {
+  const body = { vehicleId: num('en-vehicleId'), reservationId: num('en-reservationId') };
+  await callApi('POST', '/api/parking/entries', body);
+}
+async function exit_() {
+  const body = { vehicleId: num('ex-vehicleId') };
+  await callApi('POST', '/api/parking/exits', body);
+}
+async function searchSessions() {
+  const params = new URLSearchParams();
+  params.set('page', val('se-page') || '0'); params.set('size', val('se-size') || '10');
+  const r = await callApi('GET', '/api/parking/sessions?' + params.toString());
+  const items = r.ok && r.data ? r.data.content : [];
+  document.getElementById('se-results').innerHTML = items && items.length ? items.map(s => `
+    <tr><td>${s.id ?? ''}</td><td>${s.vehicleImmatriculation ?? ''}</td><td>${s.spaceNumero ?? ''}</td><td>${s.dateHeureEntree ?? ''}</td><td>${s.dateHeureSortie ?? '—'}</td><td>${s.montant ?? '—'}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="text-muted text-center">Aucun resultat.</td></tr>';
+}
+
+/* ---------------- Stats / Tarifs ---------------- */
+async function loadRevenue() {
+  const params = new URLSearchParams();
+  if (val('rev-from')) params.set('from', val('rev-from'));
+  if (val('rev-to')) params.set('to', val('rev-to'));
+  const r = await callApi('GET', '/api/parking/revenue' + (params.toString() ? '?' + params.toString() : ''));
+  const wrap = document.getElementById('revenue-tiles');
+  if (!r.ok || !r.data) { wrap.innerHTML = ''; return; }
+  const d = r.data;
+  const tiles = [['Sessions', d.nombreSessions], ['Montant total', d.montantTotal + ' Ar'], ['Montant moyen', d.montantMoyen + ' Ar']];
+  wrap.innerHTML = tiles.map(([label, value]) => `
+    <div class="col-md-4"><div class="stat-tile"><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div></div>`).join('');
+}
+async function loadTarifs() {
+  const r = await callApi('GET', '/api/parking/config');
+  if (r.ok && r.data) {
+    document.getElementById('t-base').value = r.data.tarifHoraireBase ?? '';
+    document.getElementById('t-vip').value = r.data.majorationVipPourcent ?? '';
+    document.getElementById('t-abonne').value = r.data.reductionAbonnePourcent ?? '';
+    document.getElementById('t-forfait').value = r.data.forfaitJournalierMontant ?? '';
+    document.getElementById('t-depassement').value = r.data.majorationDepassementPourcent ?? '';
+  }
+}
+async function updateTarifs() {
+  const body = {
+    tarifHoraireBase: num('t-base'), majorationVipPourcent: num('t-vip'),
+    reductionAbonnePourcent: num('t-abonne'), forfaitJournalierMontant: num('t-forfait'),
+    majorationDepassementPourcent: num('t-depassement')
+  };
+  await callApi('PUT', '/api/parking/config', body);
+}
+</script>
+</body>
+</html>
